@@ -1,0 +1,1 @@
+https://www.data.go.kr/iim/api/selectAPIAcountView.do?pageIndex=1&searchCondition3=use&publicDataDetailPk=uddi%3A7267217e-1483-41f4-b824-cd264bb96299_202301311749&prcuseReqstSeqNo=135834649&cloudApi=0&publicDataTyCode=PR0027&deleteAt=&reqstStepCode=&startDt=&endDt=&searchCondition1=&searchCondition2=&searchKeyword1=
