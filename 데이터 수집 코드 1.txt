@@ -1,0 +1,92 @@
+import requests
+import pandas as pd
+import json
+import time
+from getpass import getpass
+
+# 1. 공공데이터포털 일반 인증키(Decoding)
+service_key = getpass("API 인증키 입력: ").strip()
+
+# 2. API 주소
+url = "https://apis.data.go.kr/B551011/KorService2/areaBasedList2"
+
+# 3. 전체 데이터를 저장할 리스트
+all_items = []
+
+# 4. 1페이지부터 4페이지까지 반복 수집 (4000개) => 1, 14 : 12000개 자료.
+for page in range(1, 5):
+
+    params = {
+        "serviceKey": service_key,
+        "MobileOS": "ETC",
+        "MobileApp": "TravelProject",
+        "numOfRows": 1000,
+        "pageNo": page,
+        "contentTypeId": 12,
+        "_type": "json"
+    }
+
+    try:
+        response = requests.get(
+            url,
+            params=params,
+            timeout=60
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+        # API 응답 확인
+        header = data.get("response", {}).get("header", {})
+
+        if header.get("resultCode") != "0000":
+            print(f"{page}페이지 수집 실패")
+            print(data)
+            break
+
+        # 관광지 데이터 추출
+        body = data["response"]["body"]
+        items = body["items"]["item"]
+
+        # 전체 리스트에 추가
+        all_items.extend(items)
+
+        print(f"{page}페이지 수집 완료: {len(items)}건")
+        print(f"누적 수집: {len(all_items)}건")
+
+        # API 연속 호출 부담 감소
+        time.sleep(1)
+
+    except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+        print(f"{page}페이지 오류 발생: {e}")
+        break
+
+# 5. 수집 데이터가 있는 경우 파일 저장
+if all_items:
+
+    # JSON 파일 저장
+    with open("GW_places_4000.json", "w", encoding="utf-8") as f:
+        json.dump(all_items, f, ensure_ascii=False, indent=4)
+
+    # DataFrame 변환
+    df = pd.DataFrame(all_items)
+
+    # 전처리하지 않은 원본 CSV 저장
+    df.to_csv(
+        "GW_places_4000_raw.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print("\n==========================")
+    print("데이터 수집 종료")
+    print("총 수집 건수:", len(df))
+    print("전체 컬럼 수:", len(df.columns))
+    print("중복 ID 수:", df["contentid"].duplicated().sum())
+    print("==========================")
+
+    # 데이터 미리보기
+    display(df.head(10))
+
+else:
+    print("수집된 데이터가 없습니다.")
