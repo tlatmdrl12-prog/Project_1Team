@@ -1,0 +1,8 @@
+# Travel recommendation team project - required Python modules
+# Install:  pip install -r requirements.txt
+pandas>=2.0         # tables (CSV, Excel)
+numpy>=1.24         # math (station distance)
+requests>=2.31      # download data (tour info, weather, Naver API)
+python-dotenv>=1.0  # read API keys from .env
+openai>=1.0         # AI keywords (Ollama or OpenAI)
+xlrd>=2.0           # read old Excel .xls (visitor files)
