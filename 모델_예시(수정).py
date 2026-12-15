@@ -24,7 +24,7 @@ MODEL_NAME = "랜덤포레스트"      # ← 모델 이름 (성적표에 남음)
 # ① 데이터 읽기 (공통)
 train, test, predict = load_data()
 
-X_train = train[X_COLS]          # 학습용 문제지 (힌트 11칸)
+X_train = train[X_COLS]          # 학습용 문제지 (힌트 30칸)
 X_test = test[X_COLS]            # 시험용 문제지
 X_predict = predict[X_COLS]      # 점수 매길 문제지
 
