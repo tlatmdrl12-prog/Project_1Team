@@ -1,0 +1,7 @@
+Python 3.12.16
+pandas 2.2.3
+NumPy 2.3.5
+scikit-learn 1.8.0
+openpyxl 3.1.5
+joblib 1.5.3
+정답 11개 파일 전부 실행 성공. 모델 재사용의 3564행 점수가 기존 core 결과와 일치.

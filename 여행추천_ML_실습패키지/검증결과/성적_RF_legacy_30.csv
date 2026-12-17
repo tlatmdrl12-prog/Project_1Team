@@ -1,0 +1,2 @@
+﻿모델,종류,독립변수수,변수,시험행수,예측행수,MAE,RMSE,R2,F1_70점,메모
+RF_legacy_30,회귀,30,m_sin|m_cos|photo_share|flower|autumn|snow|beach|kw_nature|kw_culture|kw_flower|kw_winter|kw_sea|kw_activity|kw_foliage|kw_festival|text_month|text_season|in_season|temp|rain|sun|snow_days|temp_gap|temp_trend|temp_rel|rain_per_day|sun_per_day|hot_month|cold_month|heavy_rain,2292,3564,13.475214840613317,18.154651676745072,0.5714901668896266,0.6778805719091674,누수 위험 참고만

@@ -1,0 +1,2 @@
+﻿모델,종류,독립변수수,변수,시험행수,예측행수,MAE,RMSE,R2,F1_70점,메모
+RandomForest,회귀,24,m_sin|m_cos|lat|lon|temp|rain|sun|snow_days|temp_gap|temp_trend|temp_rel|rain_per_day|sun_per_day|hot_month|cold_month|heavy_rain|kw_nature|kw_culture|kw_flower|kw_winter|kw_sea|kw_activity|kw_foliage|kw_festival,2292,3564,13.49933880056564,18.202181149656617,0.5692435242765932,0.681704260651629,profile_experimental; 실습용 고정 설정

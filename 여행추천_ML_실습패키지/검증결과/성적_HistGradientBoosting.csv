@@ -1,0 +1,2 @@
+﻿모델,종류,독립변수수,변수,시험행수,예측행수,MAE,RMSE,R2,F1_70점,메모
+HistGradientBoosting,회귀,24,m_sin|m_cos|lat|lon|temp|rain|sun|snow_days|temp_gap|temp_trend|temp_rel|rain_per_day|sun_per_day|hot_month|cold_month|heavy_rain|kw_nature|kw_culture|kw_flower|kw_winter|kw_sea|kw_activity|kw_foliage|kw_festival,2292,3564,13.948474646332228,18.56157380837187,0.5520654682447385,0.6498696785403997,profile_experimental; 실험

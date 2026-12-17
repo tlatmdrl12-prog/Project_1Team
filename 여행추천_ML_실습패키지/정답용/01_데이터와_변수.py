@@ -1,0 +1,28 @@
+# 데이터 읽기 + 독립변수와 종속변수 이해
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from 공통 import *
+
+RESULT = Path(__file__).resolve().parent / "결과"
+
+# 정답 1: load_data()가 반환하는 세 표를 train, test, predict에 순서대로 받기 / validate_features에 X_COLS와 세 표 넣어서 검사
+train, test, predict = load_data()
+validate_features(X_COLS, train, test, predict)
+# 정답 끝
+print("독립변수 24개:", X_COLS)
+print("학습 기간:", sorted(train.year.unique()))
+print("시험 기간:", sorted(test.year.unique()))
+# 정답 2: train[X_COLS]로 X_train 생성 / train["score"]로 y_train 생성 / 시험 X_test, y_test도 같은 방법 / predict에는 정답이 없으므로 X_predict만 추출
+X_train = train[X_COLS]
+y_train = train["score"]
+X_test = test[X_COLS]
+y_test = test["score"]
+X_predict = predict[X_COLS]
+# 정답 끝
+print(X_train.shape, y_train.shape, X_test.shape, X_predict.shape)
+print(X_train.head())
+print("고수요 label 비율:", train["label"].value_counts(normalize=True))
+RESULT.mkdir(exist_ok=True)
+pd.DataFrame({"독립변수": X_COLS, "결측수": X_train.isna().sum().values}).to_csv(RESULT / "독립변수_점검.csv", index=False, encoding="utf-8-sig")
+# 생각하기: visitors를 X에 넣으면 왜 답을 미리 보는 셈일까?

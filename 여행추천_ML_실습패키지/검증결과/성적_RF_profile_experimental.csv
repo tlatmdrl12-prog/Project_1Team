@@ -1,0 +1,2 @@
+﻿모델,종류,독립변수수,변수,시험행수,예측행수,MAE,RMSE,R2,F1_70점,메모
+RF_profile_experimental,회귀,24,m_sin|m_cos|lat|lon|temp|rain|sun|snow_days|temp_gap|temp_trend|temp_rel|rain_per_day|sun_per_day|hot_month|cold_month|heavy_rain|kw_nature|kw_culture|kw_flower|kw_winter|kw_sea|kw_activity|kw_foliage|kw_festival,2292,3564,13.515578269339814,18.203857539234754,0.5691641767617558,0.6772841575859179,평년 기후/테마 수집 시점 미검증 실험

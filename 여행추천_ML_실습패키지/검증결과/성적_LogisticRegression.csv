@@ -1,0 +1,2 @@
+﻿모델,종류,독립변수수,변수,시험행수,예측행수,accuracy,precision,recall,F1,AUC,메모
+LogisticRegression,분류,24,m_sin|m_cos|lat|lon|temp|rain|sun|snow_days|temp_gap|temp_trend|temp_rel|rain_per_day|sun_per_day|hot_month|cold_month|heavy_rain|kw_nature|kw_culture|kw_flower|kw_winter|kw_sea|kw_activity|kw_foliage|kw_festival,2292,3564,0.7076788830715532,0.4973432518597237,0.7037593984962406,0.5828144458281445,0.7853025310664492,고수요 70점 기준; 개인 만족도 아님
