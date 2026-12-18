@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from 공통 import *
+from 연습.공통 import *
 
 RESULT = Path(__file__).resolve().parent / "결과"
 
