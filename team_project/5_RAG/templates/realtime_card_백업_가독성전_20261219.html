@@ -1,0 +1,18 @@
+<!-- 실시간 카드 (index.html 의 검색 결과마다 include 됨). 값은 7_realtime/rag_realtime.py 가 만든 source.rt -->
+{% set rt = source.rt %}
+<div style="background:#f3f7fb; border:1px solid #c9d6e3; padding:6px; margin:4px 0;">
+  <b>[실시간]</b>
+  {% if not rt.found %} 실시간 정보 없음
+  {% else %}
+    {{ '실내' if rt.indoor else '실외' }} {% for b in rt.badges %}[{{ b }}] {% endfor %}<br>
+    {% for d in rt.days %}
+      {{ d.label }} : {{ d.weather or '날씨 정보 없음' }}
+      {% if d.tmin is not none %}{{ d.tmin }}~{{ d.tmax }}℃, 강수확률 {{ d['pop'] }}%{% endif %}
+      / 집중률 {{ d.concentration if d.concentration is not none else '정보 없음' }}<br>
+    {% endfor %}
+    {% if rt.air %}미세먼지({{ rt.air.station }}) : PM10 {{ rt.air.pm10 }} {{ rt.air.pm10_grade }} / PM2.5 {{ rt.air.pm25 }} {{ rt.air.pm25_grade }}<br>{% endif %}
+    근처 축제 : {% for f in rt.festivals %}{{ f.title }}({{ f.distance_km }}km) {% else %}없음{% endfor %}<br>
+    점수 : 검색 {{ rt.base_score }} + 보정 {{ rt.delta }} = <b>{{ rt.final_score }}</b>
+    {% for r in rt.reasons %}<br>&nbsp;- {{ r }}{% endfor %}
+  {% endif %}
+</div>

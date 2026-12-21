@@ -1,0 +1,27 @@
+최종 실행 순서 (E:\team_project 폴더 구조, 2026-12-17 정리)
+==========================================================
+
+폴더 구조
+  1_원본\추가수집_입력   ← 예전 travel_additional_collect\data\input
+  1_원본\API_캐시        ← 예전 data\raw (API 응답 캐시)
+  2_코드\추가수집        ← 예전 travel_additional_collect 의 코드 (이 파일이 있는 곳)
+  2_코드\머신러닝        ← 예전 ml
+  2_코드\RAG             ← 예전 rag_tour
+  3_결과\추가수집_결과   ← 예전 data\output (오류 기록은 오류로그 폴더)
+  3_결과\최종데이터      ← 예전 data\final
+
+최종 데이터 파일 1개: 3_결과\최종데이터\최종_ML_RAG_데이터.xlsx  ← 머신러닝과 RAG가 모두 이 파일을 읽음
+
+1. (수집을 다시 했을 때만)  cd E:\team_project\2_코드\추가수집
+                            python 13_merge.py
+                            python 17_통합_전처리.py
+2. 최종 파일 만들기          python 19_최종_전처리.py
+3. 머신러닝                  cd ..\머신러닝
+                            python RandomForest_CV.py      (다른 모델: DecisionTree.py, Lineer.py ...)
+   → 머신러닝\결과\예측_1팀_랜덤포레스트CV_회귀.csv 가 새로 생기면 2번을 한 번 더 실행 (RAG 문서의 'ML 방문 시기' 갱신)
+4. RAG                       cd ..\RAG
+                            python faiss_index.py          (문서가 바뀌었을 때만)
+                            python App.py                  → http://127.0.0.1:5000/
+5. 폴더 정리 (선택)          python 18_결과정리.py --실행   (예전 중간 파일·스크립트를 _보관으로 이동)
+
+추가 힌트로 모델을 돌려 보려면 머신러닝 코드에서 X_COLS 대신 X_COLS + X_COLS_NEW 사용 (공통.py에 정의).

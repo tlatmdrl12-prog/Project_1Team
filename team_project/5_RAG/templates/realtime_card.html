@@ -1,0 +1,35 @@
+<!-- 실시간 카드 (index.html 의 검색 결과마다 include 됨). 값은 7_realtime/rag_realtime.py 가 만든 source.rt -->
+<!-- (12/19) 한 줄로 이어 쓰던 것을 표 + 짧은 줄로 나눔. 점수 계산은 접어 둠 -->
+{% set rt = source.rt %}
+<div class="rt">
+  {% if not rt.found %}
+    <p class="small">실시간 정보 없음</p>
+  {% else %}
+    <p class="rt-title">실시간 정보 <span class="tag">{{ '실내' if rt.indoor else '실외' }}</span></p>
+
+    <table class="rt-table">
+      <tr><th>날짜</th><th>날씨</th><th>기온</th><th>강수확률</th><th>집중률</th></tr>
+      {% for d in rt.days %}
+      <tr>
+        <td>{{ d.label }}</td>
+        <td>{{ d.weather or '-' }}</td>
+        <td>{% if d.tmin is not none %}{{ d.tmin }}~{{ d.tmax }}℃{% else %}-{% endif %}</td>
+        <td>{% if d['pop'] is not none %}{{ d['pop'] }}%{% else %}-{% endif %}</td>
+        <td class="{{ 'busy' if d.concentration is not none and d.concentration >= 80 }}">
+            {{ d.concentration if d.concentration is not none else '-' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+
+    <ul class="rt-list">
+      {% if rt.air %}<li>미세먼지({{ rt.air.station }}) : PM10 {{ rt.air.pm10 }} <b>{{ rt.air.pm10_grade }}</b> · PM2.5 {{ rt.air.pm25 }} <b>{{ rt.air.pm25_grade }}</b></li>{% endif %}
+      <li>근처 축제 : {% for f in rt.festivals %}{{ f.title }} ({{ f.distance_km }}km){% if not loop.last %}, {% endif %}{% else %}없음{% endfor %}</li>
+    </ul>
+
+    <details class="more">
+      <summary>점수 계산 보기 (최종 {{ rt.final_score }})</summary>
+      <p class="small">검색 {{ rt.base_score }} + 보정 {{ rt.delta }} = <b>{{ rt.final_score }}</b></p>
+      <ul class="small">{% for r in rt.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+</div>

@@ -1,0 +1,36 @@
+[관광지 RAG + 실시간 정보 실행 순서]  (12/18)
+
+1) Elasticsearch 켜기  →  브라우저에서 http://localhost:9200 이 열리는지 확인
+
+2) .env 확인 (5_RAG\.env)
+   AI_PROVIDER=gemini (안 적으면 gemini)  /  openai 를 쓰려면 AI_PROVIDER=openai
+   GEMINI_API_KEY=...   (gemini 일 때)  /  OPENAI_API_KEY=... (openai 일 때)
+   CHAT_MODEL=gemini-3-flash-preview, EMBED_MODEL=gemini-embedding-2-preview (고정해 둠)
+   DATA_GO_KR_KEY=...   (실시간 데이터. 없으면 WEATHER_API_KEY / TOUR_API_KEY 를 대신 사용)
+
+3) 색인 (인덱스가 비어 있을 때만. 지금은 rag_tour_gemini_3072 에 297건 들어 있음)
+   cd E:\team_project\5_RAG
+   ..\.venv\Scripts\python.exe elasticsearch_insert.py      (약 13분)
+
+4) 웹 서버 실행
+   ..\.venv\Scripts\python.exe App.py
+   브라우저: http://127.0.0.1:5000
+   - 답변 아래 '검색된 문서'에 관광지마다 [실시간] 카드가 나옵니다.
+   - 순서는 '검색점수(최고점=1) + 실시간 보정값' 으로 다시 정렬된 순서입니다.
+   - 실시간 조회가 실패하면 카드 없이 예전처럼 답변합니다.
+
+5) 질문 예시와 12/18 실제 결과 (응답 20~31초)
+   이번 주말 서울에서 덜 붐비는 곳 추천해줘
+     → 토·일 날씨와 집중률을 인용, 일요일 집중률이 낮은 서울숲·종묘를 먼저, N서울타워 등은 붐빔 주의
+   비 오는 날 부산 실내 관광지 알려줘
+     → 국립해양박물관, 12/20~21 비(강수확률 60%)·날짜별 집중률·근처 축제 안내
+   크리스마스에 축제 있는 곳 추천해줘
+     → 12/25 기준 대천해수욕장(대천겨울바다사랑축제 0.5km)·다대포·종묘, 붐빔 주의 함께 안내
+
+6) 어떤 파일이 원본과 다른지: 원본대비_변경.txt
+
+[나중에 뉴스(빅카인즈) 붙이는 위치]
+   6_news 에 news_docs.csv 또는 ES 인덱스 tour_news 가 준비되면
+   App.py 의 form() 안,  result, sources = query_engineK(content)  바로 아래에 두 줄을 넣으면 됩니다.
+       from news_helper import recent_news_text        (6_news 폴더를 sys.path 에 추가 필요)
+       result = result + recent_news_text(sources)

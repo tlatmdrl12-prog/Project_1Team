@@ -1,0 +1,24 @@
+﻿file,rows,unique_spots,unknown_spot_ids,coverage_pct,status_counts,exact_duplicate_rows
+00_spot_mapping.csv,297,297,0,100.0,"{""matched"": 297}",0
+00_spot_mapping_수정전.csv,297,297,0,100.0,"{""matched"": 277, ""unmatched"": 20}",0
+00_spot_unmatched.csv,86,86,0,29.0,"{""unmatched"": 86}",0
+01_concentration_region_all.csv,141990,0,0,,{},0
+01_tour_concentration.csv,10260,297,0,100.0,"{""name_exact"": 5370, ""review_required"": 3150, ""estimated_neighbor_mean"": 900, ""estimated_signgu_mean"": 690, ""estimated_area_mean"": 150}",0
+02_tour_detail.csv,297,297,0,100.0,"{""ok"": 250, ""partial"": 47}",0
+03_tour_facility_matches.csv,46,46,0,15.5,"{""review_required"": 46}",0
+04_weather_daily.csv,1485,297,0,100.0,{},0
+04_weather_forecast.csv,258687,297,0,100.0,{},0
+05_festival.csv,709,166,0,55.9,"{""nearby_not_same_place"": 709}",0
+06_accessibility.csv,297,297,0,100.0,"{""ok"": 235, ""no_verified_data"": 62}",0
+07_pet_travel.csv,297,297,0,100.0,"{""no_verified_data"": 199, ""ok"": 98}",0
+08_parking.csv,2470,175,0,58.9,"{""nearby_not_same_place"": 2470}",0
+09_toilet.csv,1581,232,0,78.1,"{""nearby_not_same_place"": 1581}",0
+10_regional_visitors.csv,18615,0,0,,{},0
+11_search_trend.csv,17778,297,0,100.0,{},0
+15_남은곳_후보.csv,79,7,0,2.4,{},0
+festival_missing_coordinates.csv,244,0,0,,{},0
+mapping_review_required.csv,86,86,0,29.0,"{""unmatched"": 86}",0
+parking_missing_coordinates.csv,750,0,0,,{},0
+rag_documents_v2.csv,297,297,0,100.0,{},0
+tour_details_merged.csv,297,297,0,100.0,"{""matched"": 297}",0
+공중화장실정보.csv,53654,0,0,,{},0

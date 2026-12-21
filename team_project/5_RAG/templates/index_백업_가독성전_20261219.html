@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8"><title>관광지 RAG 프로그램</title> </head>
+
+<body>
+<h1> 관광지 RAG 프로그램 </h1>
+
+<form action="/form_save"  method="post">
+<table border="1" width="700">
+<tr><td> 질문 작성 </td> 
+   <td align="center"> <textarea name="content" id="content" cols="75" rows="3" required>{{Question}}</textarea> </td></tr>
+
+<tr> 
+   <td colspan="2" align="center"> 
+      <input type="submit" value="질문하기">
+      <input type="button" value="다시 작성" onClick=resetK()>
+   </td>
+</tr>
+</table>
+</form>
+<br>
+<table width="700">
+<tr><td> [ 결과 ] </td> </tr>
+<tr><td id="result2"> 내용 : {% if result %}{% for line in result.splitlines() %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endif %} </td> </tr>
+</table>
+
+<div id="sources">
+{% if sources %}
+<br>
+<table border="1" width="700">
+<tr><td> [ 검색된 문서 : {{ sources|length }}개 ] </td></tr>
+{% for source in sources %}
+<tr><td>
+    <b>{{ loop.index }}. 관광지 : {{ source.spot }} ({{ source.region }})</b><br>
+    하이브리드 검색 점수 : {{ source.score }}<br>
+    {% if source.rt %}{% include 'realtime_card.html' %}{% endif %}  <!-- (추가) 실시간 카드 -->
+    문서 내용 :
+    <div>{% for line in source.content.splitlines() %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+</div>
+
+</body>
+
+<script>
+function resetK(){
+    document.getElementById('content').value='';
+    document.getElementById('result2').innerHTML='';
+    document.getElementById('sources').innerHTML='';
+}
+</script>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관광지 RAG 프로그램</title>
+<!-- (12/19 추가) 화면 디자인은 static/style.css, 답변 정리는 static/answer.js 에 있음 -->
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<div class="page">
+
+<h1>관광지 RAG 프로그램</h1>
+
+<!-- 1. 질문 -->
+<form action="/form_save" method="post" class="box ask">
+   <label for="content">질문 작성</label>
+   <textarea name="content" id="content" rows="3" required placeholder="예) 이번 주말 서울에서 덜 붐비는 곳 추천해줘">{{Question}}</textarea>
+   <div class="buttons">
+      <input type="submit" value="질문하기" class="btn main">
+      <input type="button" value="다시 작성" class="btn" onClick=resetK()>
+   </div>
+</form>
+
+<!-- 2. 답변 (answer.js 가 **굵게**, '- 목록' 을 보기 좋게 바꿔 줌) -->
+{% if result %}
+<section class="box">
+   <h2>답변</h2>
+   <div id="result2" class="answer">{{ result }}</div>
+</section>
+{% else %}
+<div id="result2"></div>
+{% endif %}
+
+<!-- 3. 추천 관광지 카드 (1위만 펼쳐 두고 나머지는 눌러서 보기) -->
+<section id="sources">
+{% if sources %}
+<h2>추천 관광지 <small>{{ sources|length }}곳 · 실시간 정보 반영 순서</small></h2>
+{% for source in sources %}
+<details class="spot" {% if loop.first %}open{% endif %}>
+   <summary>
+      <span class="rank">{{ loop.index }}</span>
+      <span class="name">{{ source.spot }}</span>
+      <span class="region">{{ source.region }}</span>
+      {% if source.rt and source.rt.found %}
+         {% for b in source.rt.badges %}
+            <span class="badge {{ 'good' if '축제' in b else 'warn' }}">{{ b }}</span>
+         {% endfor %}
+      {% endif %}
+   </summary>
+   <div class="spot-body">
+      {% if source.rt %}{% include 'realtime_card.html' %}{% endif %}  <!-- (추가) 실시간 카드 -->
+      <details class="more">
+         <summary>관광지 소개글 보기</summary>
+         <div class="doc-text">{{ source.content }}</div>
+         <p class="small">하이브리드 검색 점수 : {{ source.score }}</p>
+      </details>
+   </div>
+</details>
+{% endfor %}
+{% endif %}
+</section>
+
+</div>
+</body>
+
+<script src="{{ url_for('static', filename='answer.js') }}"></script>
+<script>
+function resetK(){
+    document.getElementById('content').value='';
+    document.getElementById('result2').innerHTML='';
+    document.getElementById('sources').innerHTML='';
+}
+</script>
+</html>

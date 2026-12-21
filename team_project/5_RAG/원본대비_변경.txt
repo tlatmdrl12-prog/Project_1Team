@@ -1,0 +1,193 @@
+[원본 대비 변경 정리]  (12/18)
+원본 = RAG_tour_hybrid_1217 코드
+       (elasticsearch_load.py.bak, elasticsearch_insert.py.bak, App_백업_20261218.py, templates/index_백업_20261218.html)
+원칙 = 원본은 최대한 그대로 두고, 꼭 필요한 줄만 추가했습니다.
+       새 기능(실시간 정보)은 7_realtime 폴더의 작은 모듈로 따로 뺐습니다.
+
+──────────────────────────────────────────
+1. App.py  (3줄 추가, 지운 줄 없음)
+──────────────────────────────────────────
+  + from realtime_routes import realtime_bp
+  + app.register_blueprint(realtime_bp)
+  (+ 빈 줄 1개)
+  이유: /api/realtime/경복궁 같은 실시간 정보 주소를 쓸 수 있게 등록했습니다.
+        (이 두 줄이 없어도 질문·답변·실시간 카드는 동작합니다)
+  (12/18 추가) React 화면(8_react)용 JSON 주소 1개  (7줄 추가, 1줄 바뀜. 백업: App_백업_react전_20261218.py)
+  ~ from flask import ... , jsonify           ← jsonify 만 추가
+  + @app.route('/api/search', methods=['POST'])  def api_search(): ...
+    → query_engineK(질문) 결과를 {"result": 답변, "sources": [...]} JSON 으로 돌려줌
+  이유: React 화면이 답변을 받아 가려면 HTML 대신 JSON 이 필요합니다. 기존 / , /form_save 는 그대로입니다.
+
+──────────────────────────────────────────
+2. elasticsearch_load.py  (15줄 추가, 9줄 바뀜/삭제)
+──────────────────────────────────────────
+  ① OpenAI 키 확인 + client 만들기 4줄 → ai_config 에서 가져오기 1줄
+       from ai_config import client, CHAT_MODEL, EMBED_MODEL, INDEX_NAME
+     이유: OpenAI 계정에 크레딧이 없어서 Gemini 를 써야 합니다. 어느 AI 를 쓸지는 ai_config.py 한 곳에서 정합니다.
+  ② index_name = "rag_tour_3072"  →  index_name = INDEX_NAME
+     이유: Gemini 임베딩은 OpenAI 와 섞으면 안 돼서 rag_tour_gemini_3072 라는 별도 인덱스를 씁니다.
+  ③ model="gpt-6-luna" (2곳) → model=CHAT_MODEL,  model="text-embedding-3-large" → model=EMBED_MODEL
+     이유: 모델 이름도 ai_config.py 에서 정합니다.
+  ④ 7_realtime 모듈 불러오기 3줄 (import sys / sys.path.append / from rag_realtime import add_realtime)
+  ⑤ 검색 결과를 만든 뒤 2줄 (+주석 1줄)
+       sources, realtime_text = add_realtime(sources, queryStr)
+       context = (보정된 순서의 문서들) + realtime_text
+     이유: 관광지별 날씨·미세먼지·집중률·축제를 붙이고, 그걸로 순위를 다시 매깁니다.
+  ⑥ 프롬프트에 지시 2줄
+     "실시간 정보의 수치만 근거로 말하고 조회시각을 밝히기", "실시간 정보의 순서대로, 덜 붐비는 곳을 물으면 집중률 낮은 곳 먼저"
+
+──────────────────────────────────────────
+3. elasticsearch_insert.py  (15줄 추가, 10줄 바뀜/삭제)
+──────────────────────────────────────────
+  ① OpenAI 설정 5줄 → from ai_config import client, EMBED_MODEL, INDEX_NAME  (+ import time)
+  ② index_name = INDEX_NAME,  model=EMBED_MODEL  (load 와 같은 이유)
+  ③ 임베딩 부분을 6번까지 다시 시도하는 for 문으로 감쌈
+     이유: Gemini 무료 등급은 1분에 보낼 수 있는 양이 정해져 있어서(429 오류)
+           297곳을 넣는 동안 33번 막혔습니다. 막히면 20초 쉬고 다시 보냅니다.
+
+──────────────────────────────────────────
+4. templates/index.html  (1줄 추가)
+──────────────────────────────────────────
+  + {% if source.rt %}{% include 'realtime_card.html' %}{% endif %}
+  이유: 검색된 관광지마다 실시간 카드를 보여 줍니다. 카드 모양은 새 파일 templates/realtime_card.html 에 있습니다.
+
+──────────────────────────────────────────
+5. 새로 만든 파일
+──────────────────────────────────────────
+  5_RAG/ai_config.py (34줄)
+     .env 의 AI_PROVIDER 가 openai 이면 OpenAI, 아니면 Gemini.
+     client, CHAT_MODEL, EMBED_MODEL, INDEX_NAME 4가지를 만들어 둡니다.
+  5_RAG/templates/realtime_card.html (18줄)
+     실시간 카드 화면: 날짜별 날씨·기온·강수확률·집중률, 미세먼지, 근처 축제, 점수 보정과 이유
+  7_realtime/rag_realtime.py (158줄, 함수 6개)
+     label        날짜 → '12/19(토)'
+     parse_dates  질문 → 날짜 목록 (오늘/내일/모레/주말/다음 주말/크리스마스/12월 25일, 없으면 오늘~3일)
+     detect_prefer 질문 → 한산 선호 / 축제 선호 / 없음
+     spot_card    관광지 1곳 → 실시간 정보 카드
+     card_text    카드 → 프롬프트용 글
+     add_realtime 위를 묶어서 (보정된 결과, 프롬프트용 글)을 돌려줌. 실패하면 원래 결과 + 빈 글
+  (7_realtime 의 realtime_api.py, score_adjust.py, realtime_routes.py, build_spots.py 는 이전에 만든 그대로 사용)
+
+──────────────────────────────────────────
+6. .env (값은 여기 적지 않음)
+──────────────────────────────────────────
+  GEMINI_API_KEY 와 아래 두 줄이 들어 있습니다. (원본 .env 백업: .env_백업_20261218)
+    CHAT_MODEL=gemini-3-flash-preview       ← 다른 최신 모델은 답변에 1~2분 걸려서 고정
+    EMBED_MODEL=gemini-embedding-2-preview  ← 색인할 때 쓴 모델. 바꾸면 다시 색인해야 함
+
+──────────────────────────────────────────
+7. 뺀 것
+──────────────────────────────────────────
+  - 뉴스('[최근 언론 언급]') 연결: 데이터가 아직 없어서 원본 파일에서 뺐습니다. 붙이는 위치는 사용법.txt 참고.
+  - 키가 없을 때 안내 화면, 오류 문장 가리기, 후보 10곳 보정 같은 부가 기능은 뺐습니다.
+    (필요하면 _백업_현재버전_20261218 폴더에 이전 버전이 있습니다)
+
+──────────────────────────────────────────
+8. (12/19) 답변 화면 가독성 개선  ← 화면 모양만 바뀜. 검색·답변 코드(App.py, elasticsearch_load.py)는 그대로
+──────────────────────────────────────────
+  백업: templates/index_백업_가독성전_20261219.html, templates/realtime_card_백업_가독성전_20261219.html
+        (되돌리려면 백업 두 파일 이름을 index.html, realtime_card.html 로 바꾸면 됩니다)
+  ① templates/index.html
+     - 표(border=1) 대신 흰 카드 모양. 질문 칸·버튼 크게
+     - 답변을 '답변' 카드에 따로 표시 (id="result2" 그대로)
+     - 검색된 문서 → '추천 관광지' 카드. 1위만 펼쳐 두고 2위부터는 눌러서 펼치기 (<details>)
+       카드 제목줄에 순위·관광지·지역·배지(붐빔 주의/우천 주의/미세먼지 나쁨=주황, 근처 축제=초록)
+     - 관광지 소개글과 하이브리드 검색 점수는 '관광지 소개글 보기' 안으로 접음
+     - name="content", form action="/form_save", resetK() 는 그대로
+  ② templates/realtime_card.html
+     - 날짜별 날씨·기온·강수확률·집중률을 표로. 집중률 80 이상은 주황 굵게
+     - 미세먼지·근처 축제는 짧은 줄 2개, 점수 계산은 '점수 계산 보기' 안으로 접음
+  ③ 새 파일 static/style.css  : 화면 디자인 (글자 18px, 줄간격 1.8, 최대 폭 860px, 색은 맨 위 :root 에서 변경)
+  ④ 새 파일 static/answer.js  : 답변의 **굵게**, '- 목록', '1. 항목', '# 제목' 을 보기 좋게 바꿈
+                                (없어도 답변은 줄바꿈된 글로 그대로 보임)
+  static 폴더는 Flask 가 자동으로 찾는 기본 폴더라 App.py 는 고치지 않았습니다.
+
+──────────────────────────────────────────
+9. (12/19) React 화면(8_react) 디자인·가독성 개선  ← Flask 코드는 그대로
+──────────────────────────────────────────
+  백업: 8_react\src_백업_20261219\ (예전 src 파일 6개 + index.html + README.md)
+  화면 순서: 검색창(검색 후 작게) → AI 답변 → 지도 → 왼쪽 관광지 목록 / 오른쪽 상세
+  ① 새 파일
+     src/Answer.jsx        AI 답변 꾸미기 (**굵게**, 목록, 10줄 넘으면 '전체 보기')
+     src/SpotDetail.jsx    상세: 사진 + 탭 5개 (소개 / 실시간 / 붐빔 예측 / 이용 안내 / 위치)
+     src/PhotoGallery.jsx  사진 보기 (큰 사진 + 작은 사진, 좌우 버튼)
+     src/SpotMap.jsx       지도 (Leaflet + OpenStreetMap, 키 필요 없음)
+     make_spots_json.py    엑셀 '관광지' 시트 → public/spots.json (사진·좌표·주소·운영시간·입장료 등)
+     public/spots.json     위 스크립트 결과 (297곳)
+  ② 바뀐 파일
+     src/App.jsx       목록/상세 나누기, 지도 추가, spots.json 불러오기
+     src/SpotCard.jsx  사진이 있는 작은 목록 카드로 바꿈 (누르면 오른쪽 상세가 바뀜)
+                       실시간 배지는 /api/realtime 을 따로 부르지 않고 검색 결과의 rt 를 사용
+     src/MonthChart.jsx 막대를 크게, 월·숫자 표시
+     src/api.js        500 오류 때 'AI 사용량 초과일 수 있음' 안내, getMonthly → getJson(파일경로)
+     src/App.css       글자 17px·줄간격 1.75, 카드·탭·지도 디자인
+     index.html        Leaflet 지도 불러오는 2줄 추가
+     README.md         파일 설명 표·6번 항목 추가
+  npm install 은 다시 할 필요 없습니다 (새 패키지 없음).
+
+──────────────────────────────────────────
+10. (12/19) 네이버 뉴스 실시간 연동 (켜고 끌 수 있음, 기본 꺼짐)  ← 5_RAG 파일은 그대로
+──────────────────────────────────────────
+  켜기: 5_RAG\.env 에  NEWS_REALTIME=on  한 줄 추가 (off 또는 줄이 없으면 꺼짐, 재시작 불필요)
+  ① 새 파일 7_realtime\news_naver.py  네이버 뉴스 검색 API 호출·관광지 이름 검사·30분 캐시
+  ② 7_realtime\realtime_routes.py    +10줄: /api/realtime/news/<관광지> 주소 추가
+                                      (App.py 에 이미 등록된 Blueprint 라 App.py 는 안 고침)
+  ③ 7_realtime\rag_realtime.py       +5줄: 켜져 있으면 프롬프트에 "[최근 뉴스]" (상위 3곳 × 2개)
+  ④ 8_react\src\SpotDetail.jsx        '뉴스' 탭 추가 — 버튼을 누를 때만 불러옴
+     8_react\src\api.js              getNews() 추가
+     8_react\src\App.css             뉴스 목록 모양 (맨 아래)
+  백업: 7_realtime\realtime_routes_백업_뉴스전_20261219.py, rag_realtime_백업_뉴스전_20261219.py
+        8_react\src_백업_뉴스전_20261219\ (SpotDetail.jsx, api.js, App.css)
+
+──────────────────────────────────────────
+11. (12/19) React 화면 '여유트립 AI' 3단 대시보드로 개편 + 8_react 정리  ← Flask 코드는 그대로
+──────────────────────────────────────────
+  사용자 시안(여유트립 AI v3) 구성을 실제 데이터로 적용. 글자는 시안보다 크게(본문 16px 이상).
+  화면: 위(검색·정렬·지도/매트릭스 전환) / 왼쪽(AI 핵심 브리핑 + 관광지 카드)
+        / 가운데(지도 또는 매트릭스 + 비교표) / 오른쪽(사진 + 탭: 요약·실시간·붐빔 예측·뉴스·이용 안내)
+  ① 새 파일  src/helpers.js (점수 계산), SpotList.jsx, MapView.jsx, MatrixView.jsx, ScoreTable.jsx
+             make_news_json.py → public/news.json (6_news\news_features.csv 를 관광지별 연도 기사 수로)
+  ② 바뀐 파일 src/App.jsx, SpotDetail.jsx(탭 재구성, 네이버 뉴스 버튼은 '뉴스' 탭에 그대로),
+             App.css(새 디자인), api.js(안 쓰던 getRealtime 삭제), index.html(제목), README.md(새로 정리)
+  ③ 지운 파일 src/SpotCard.jsx → SpotList.jsx, src/SpotMap.jsx → MapView.jsx 로 대체
+  ④ 정리     예전 백업들을 8_react\_백업\ 한 곳으로 모음
+             (1_가독성전_20261219, 2_뉴스전_20261219, 3_v3디자인전_20261219, spots_백업_20261219.json)
+  시안의 시간대별 혼잡도·감성분석·키워드는 실제 데이터가 없어 넣지 않았습니다.
+
+──────────────────────────────────────────
+12. (12/19) 발표 전 데이터 정리: ML 결과 통일 · 바다 태그 · 덕유산 소개글 · 뉴스 오매칭  ← Flask 코드는 그대로
+──────────────────────────────────────────
+  ① ML 결과 하나로 통일
+     - 문제: 화면(React)·RAG 는 12/17 루트 최종_ML_RAG_결과_v3.xlsx 를, 데이터는 12/18 최종_ML_RAG_데이터.xlsx 를 써서
+             3,564행 중 대부분의 예상붐빔점수가 서로 달랐음
+     - 2_코드\머신러닝\RandomForest_CV.py 를 12/18 데이터로 다시 실행 → 결과\예측_1팀_랜덤포레스트CV_회귀.csv
+       (시험 2024~25: MAE 13.34점, R² 0.579 / 분류 F1 0.669, AUC 0.846)
+     - 19_최종_전처리.py 다시 실행 → 3_결과\최종데이터\최종_ML_RAG_데이터.xlsx (붐비는 달도 3개로, RAG 문서와 같은 형식)
+     - 8_react\make_monthly_json.py, make_spots_json.py 가 이제 위 최신 파일 하나를 읽음 (루트 v3 파일은 참고용으로 남김)
+       make_spots_json.py: 테마는 RAG 문서.xlsx 것을 우선, --photos 없이 돌려도 받아 둔 사진 유지
+     - RAG 문서.xlsx 의 '방문 시기 참고(ML 예측 …)' 줄 292곳을 새 예측으로 바꿈
+       (다음부터는 2_코드\추가수집\21_RAG문서_ML갱신.py 로 이 줄만 갱신)
+  ② '바다·해변' 태그 109곳 → 82곳
+     - 이름 끝 글자(대·도·섬)나 '일출·노을·물놀이', '마포구'의 '포구' 때문에 내륙 27곳에 잘못 붙어 있었음
+       뺀 곳: 첨성대, 남이섬, 자라섬, 이월드, 홍대거리, 청남대, 오두산통일전망대, 두물머리, 하늘공원, 의림지,
+              단양도담삼봉, 단양잔도, 장태산자연휴양림, 절물자연휴양림, 아산피나클랜드, 세종호수공원, 태화강국가정원,
+              우포늪, 설악산, 보성녹차밭, 용두산공원, 김광석다시그리기길, 감은사지, 미황사, 고창고인돌,
+              강릉중앙시장, 속초관광수산시장
+     - 19_최종_전처리.py 에 규칙 추가(사진 30%↑ 또는 소개글에 바다 단어 / SEA_KEEP·SEA_NOT 목록)
+     - RAG 문서.xlsx 는 덮어쓰지 않고 위 27곳의 테마 칸과 '테마 키워드:' 줄만 직접 고침
+     - 참고: 머신러닝 힌트 kw_sea 는 예전 값 그대로 (바꾸려면 전처리_한번에_v2.py 부터 다시)
+  ③ 덕유산 소개글: 곤돌라 시설 글 → 덕유산국립공원 소개글 (19_최종_전처리.py 의 INTRO_FIX, RAG 문서.xlsx 직접 수정)
+     테마에 겨울 여행·꽃구경·단풍 추가 (상고대·철쭉·단풍)
+  ④ 뉴스 오매칭 정리 (6_news\news_common.py, 01_뉴스_집계.py)
+     - '수원화성'을 '화성'으로 찾던 규칙이 '경기 + 화성시' 기사까지 잡던 문제 → 시군구('수원')가 있어야 인정,
+       '수원 화성 오산 아파트' 같은 기사는 행궁·성곽·관광 등 단어가 있어야 인정
+     - 이름 뒤에 시/군/구가 붙으면(화성시, 해운대구) 빼고 봄
+     - 제목·본문에 참사·압사·유가족·희생자·분향소가 있으면 제외, 이태원은 감염·확진·사고, 독도는 영유권 기사 제외
+     - 이름이 제목에 없고 본문에만 있으면 관광 관련 단어(관광·여행·축제·나들이 …)가 같이 있어야 인정
+     - 결과: 연결 168만 건 → 37만 건 (수원화성 12.5만→2,250, 이태원 15만→9천, 코엑스 11만→3.8만)
+     - news_matched.csv 는 news_matched.csv.gz (압축, 15MB) 로 저장. 03 은 둘 다 읽음
+     - 02 재실행: 뉴스 있음 MAE 14.45 (전 14.86) / 뉴스 없음 13.34 → 여전히 뉴스 lag 피처는 성능을 올리지 못함
+  백업: 2_코드\추가수집\19_최종_전처리_백업_20261219.py, 3_결과\최종데이터\최종_ML_RAG_데이터_백업_20261219.xlsx,
+        5_RAG\data\RAG 문서_백업_20261219.xlsx, 8_react\_백업\4_ML통일전_20261219\, 6_news\_백업_오매칭정리전_20261219\
+  아직 할 일(원래 PC): 5_RAG 에서 python elasticsearch_insert.py (바뀐 RAG 문서 재색인),
+                      6_news 에서 python 03_뉴스_RAG문서.py --index (tour_news 색인)
