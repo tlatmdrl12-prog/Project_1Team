@@ -2,7 +2,7 @@
 # 실행: 2_코드\머신러닝 폴더에서  python RandomForest.py
 #  저장까지 하려면 맨 아래 save_result 두 줄의 # 을 지우세요. 팀 대표 모델은 RandomForest_CV.py
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor   # 나무 여러 그루가 투표하는 모델
-from 공통 import load_data, evaluate_cls, evaluate_reg, X_COLS
+from 공통 import load_data, evaluate_cls,save_result, evaluate_reg, X_COLS
 
 MY_NAME = "심승기"               # ← 내 이름
 MODEL_NAME = "랜덤포레스트"      # ← 모델 이름 (성적표에 남음)
@@ -41,4 +41,4 @@ predict_prob = clf.predict_proba(X_predict)[:, 1]     # 추천 확률
 predict_score = reg.predict(X_predict)                # 예상 점수
 # from 공통 import save_result
 # save_result(MY_NAME, MODEL_NAME, "분류", scores_cls, predict, predict_prob, memo="나무 450그루, 잎 최소 20")
-# save_result(MY_NAME, MODEL_NAME, "회귀", scores_reg, predict, predict_score, memo="나무 450그루, 잎 최소 20")
+save_result(MY_NAME, MODEL_NAME, "회귀", scores_reg, predict, predict_score, memo="나무 450그루, 잎 최소 20")

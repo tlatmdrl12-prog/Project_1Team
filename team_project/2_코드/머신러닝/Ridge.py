@@ -28,6 +28,7 @@ scores_reg = evaluate_reg(test["score"], reg.predict(X_test))
 print("회귀 평가:", scores_reg)
 save_result(MY_NAME, "Ridge회귀", "회귀", scores_reg, predict, reg.predict(X_predict))
 
+'''
 # ── 분류: 로지스틱 회귀 (C가 작을수록 규제가 강함) ──
 clf = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=500))
 grid_clf = GridSearchCV(
@@ -49,3 +50,4 @@ scores_clf = evaluate_cls(test["label"],
 print("분류 평가:", scores_clf)
 save_result(MY_NAME, "로지스틱회귀", "분류", scores_clf, predict,
             clf.predict_proba(X_predict)[:, 1])
+'''
