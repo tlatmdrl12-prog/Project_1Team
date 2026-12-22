@@ -1,0 +1,41 @@
+[7_realtime 실시간 데이터]  (12/18 작성, 12/22 일부 파일 새로 만듦)
+
+★ 12/22 : realtime_api.py, score_adjust.py, spots_realtime.csv, build_spots.py 는
+  원본이 없어져서 새로 만든 파일입니다. 함수 이름과 점수 규칙은 같지만 원본과 똑같지는 않습니다.
+  나중에 12/18 원본을 찾으면 네 파일을 '한꺼번에' 바꾸세요. (섞어 쓰면 표의 열 이름이 달라 오류)
+
+1) 관광지 표 다시 만들기 (보통은 필요 없음)
+   python build_spots.py            → spots_realtime.csv (격자 번호, 중기예보 구역, 실내 여부, 집중률 이름)
+
+2) 테스트 (인터넷과 .env 의 DATA_GO_KR_KEY 필요)
+   python realtime_api.py 경복궁     → 날씨·미세먼지·집중률·축제가 화면에 나오면 성공
+
+3) 웹 주소 (5_RAG\App.py 실행 후)
+   /api/realtime/경복궁                       지금 날씨·3일 예보·미세먼지·집중률·근처 축제
+   /api/realtime/forecast/경복궁?days=10      단기(0~3일)+중기(4~10일) 합친 일별 예보
+   /api/realtime/adjust?spots=경복궁,해운대&date=20261225&prefer=quiet   보정 점수와 사유
+
+키: 5_RAG\.env 의 DATA_GO_KR_KEY (없으면 WEATHER_API_KEY / TOUR_API_KEY 를 대신 사용)
+미세먼지는 관광지마다 가장 가까운 측정소를 실행할 때 자동으로 찾습니다.
+집중률은 공식 자료에 이름이 없는 61곳은 '정보 없음'으로 나옵니다. (추정값을 넣지 않음)
+
+4) RAG 답변에 실시간 정보 붙이기 (12/18 추가) — rag_realtime.py
+   5_RAG\elasticsearch_load.py 가 검색 직후 add_realtime() 을 불러
+   - 질문의 날짜(오늘·내일·모레·주말·다음 주말·크리스마스·12월 25일, 없으면 오늘~3일)
+   - 질문의 선호('덜 붐비는/한산' → 한산 선호, '축제/행사' → 축제 선호)
+   로 관광지별 날씨(단기+중기 10일)·미세먼지(오늘만)·집중률·반경 10km 축제를 조회하고,
+   score_adjust 규칙으로 순위를 보정한 뒤 "[실시간 정보 (조회시각)]" 블록을 프롬프트에 넣습니다.
+   실시간 조회가 실패하면 블록 없이 예전처럼 답변합니다.
+
+5) 네이버 최근 뉴스 (12/19 추가) — news_naver.py
+   켜기: 5_RAG\.env 맨 아래에  NEWS_REALTIME=on   한 줄 추가 (끄기는 off 로 바꾸거나 줄 삭제)
+         .env 를 매번 다시 읽으므로 Flask 를 다시 켤 필요 없음. 기본은 꺼짐.
+   키:   .env 의 NAVER_CLIENT_ID / NAVER_CLIENT_SECRET
+   확인: python news_naver.py 경복궁 수원화성     (켜져 있어야 기사가 나옴)
+   웹:   /api/realtime/news/경복궁
+   켜져 있으면
+     - React '뉴스' 탭에서 [최근 뉴스 불러오기] 버튼을 누를 때 최근 기사 5개
+     - AI 답변 프롬프트에 상위 3곳 × 기사 2개 제목을 "[최근 뉴스]" 로 추가
+   오매칭 줄이기: 검색어에 지역 붙이기(도담삼봉 단양), 제목·요약에 관광지 이름이 있어야 통과,
+     이름 뒤에 시·군·구가 붙으면 제외(수원화성시), 참사·사망 등 단어가 있으면 제외
+     → 제외 단어는 news_naver.py 맨 위 EXCLUDE_WORDS 에서 고치면 됩니다.

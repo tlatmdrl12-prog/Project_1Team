@@ -1,0 +1,4 @@
+[2026-12-22 복원 메모] 아래 파일은 GitHub 와 공유 폴더에 없어서 이 묶음에 못 넣었습니다.
+D:\team_project\7_realtime (또는 E:) 에서 그대로 복사해 주세요. 없으면 App.py 가 켜지지 않습니다.
+  realtime_api.py, score_adjust.py, spots_realtime.csv   (필수)
+  build_spots.py, test_realtime.py                       (선택)
