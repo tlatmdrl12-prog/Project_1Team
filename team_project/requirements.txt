@@ -1,0 +1,17 @@
+# 관광지 추천 프로젝트 설치 목록 (Python 3.12 기준, 12/22 정리)
+# 설치 : pip install -r requirements.txt
+
+# 1) 웹 서버 + AI 답변 + 실시간 정보  (5_RAG, 7_realtime) → 꼭 필요
+Flask==3.1.3
+elasticsearch==8.19.3
+openai==3.58.0
+python-dotenv==1.2.2
+requests==2.34.2
+openpyxl==3.1.5
+
+# 2) 데이터 정리 + 머신러닝  (2_코드, 6_news, 8_react 의 make_*.py)
+pandas>=2.1,<4
+numpy==2.4.6
+scikit-learn==1.9.1
+xlrd>=2.0.1
+tzdata>=2024.1

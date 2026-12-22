@@ -13,7 +13,7 @@
       <tr>
         <td>{{ d.label }}</td>
         <td>{{ d.weather or '-' }}</td>
-        <td>{% if d.tmin is not none %}{{ d.tmin }}~{{ d.tmax }}℃{% else %}-{% endif %}</td>
+        <td>{% if d.tmin is not none %}{{ d.tmin }}℃ ~ {{ d.tmax }}℃{% else %}-{% endif %}</td>
         <td>{% if d['pop'] is not none %}{{ d['pop'] }}%{% else %}-{% endif %}</td>
         <td class="{{ 'busy' if d.concentration is not none and d.concentration >= 80 }}">
             {{ d.concentration if d.concentration is not none else '-' }}</td>

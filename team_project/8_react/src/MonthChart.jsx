@@ -18,7 +18,7 @@ export default function MonthChart({ values }) {
           </div>
         ))}
       </div>
-      <p className="chart-note">주황 막대 = 이번 달 · 숫자가 클수록 붐빔</p>
+      <p className="chart-note">진한 막대 = 이번 달 · 숫자가 클수록 붐빔</p>
     </div>
   )
 }

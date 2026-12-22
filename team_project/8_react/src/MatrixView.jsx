@@ -5,7 +5,7 @@
 // 오른쪽 위에 있을수록 '지금 가기 좋은 곳' 입니다.
 // 점들이 한쪽에 몰리지 않게, 축 범위는 결과의 가장 작은 값 ~ 가장 큰 값으로 맞춥니다.
 const W = 640 // 그림 폭
-const H = 400 // 그림 높이
+const H = 360 // 그림 높이
 const PAD = 56 // 바깥 여백
 
 export default function MatrixView({ places, selectedName, onSelect }) {
@@ -28,6 +28,13 @@ export default function MatrixView({ places, selectedName, onSelect }) {
 
   return (
     <div className="matrix">
+      <div className="matrix-head">
+        <div>
+          <h2>여유도 · 적합도 · 화제성 매트릭스</h2>
+          <p className="sub">가로: 여유도 · 세로: 적합도{list[0].buzz != null && ' · 크기: 2020~2025 뉴스 기사 수'}</p>
+        </div>
+        <span className="soft-badge">동그라미를 누르면 상세가 바뀌어요</span>
+      </div>
       <svg viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label="여유도와 적합도 비교 그림">
         {/* 오른쪽 위 칸 = 지금 가기 좋은 곳 */}
         <rect x={toX(midX)} y={toY(y1)} width={toX(x1) - toX(midX)} height={toY(midY) - toY(y1)} className="best-zone" />
@@ -43,24 +50,23 @@ export default function MatrixView({ places, selectedName, onSelect }) {
         <text x={W / 2} y={H - 12} textAnchor="middle" className="axis-label">여유도 →</text>
         <text x={toX(x0)} y={toY(y1) - 14} className="axis-label">↑ 적합도</text>
 
-        {/* 관광지 동그라미 + 이름 (이름은 오른쪽에) */}
-        {list.map((p) => {
+        {/* 관광지 동그라미 + 이름 (이름은 옆에) */}
+        {list.map((p, i) => {
           const r = p.buzz == null ? 15 : 11 + (p.buzz / 100) * 15
           const on = p.name === selectedName
           const cx = toX(p.calm)
           const cy = toY(p.fit)
+          // 앞 동그라미와 가까우면 이름이 겹치니까 왼쪽에 씀
+          const near = list.slice(0, i).some((q) => Math.abs(toX(q.calm) - cx) < 90 && Math.abs(toY(q.fit) - cy) < 22)
           return (
             <g key={p.name} className={'bubble ' + p.status.tone + (on ? ' on' : '')} onClick={() => onSelect(p.name)}>
               <circle cx={cx} cy={cy} r={r} />
               <text x={cx} y={cy + 5} textAnchor="middle" className="bubble-rank">{p.rank}</text>
-              <text x={cx + r + 6} y={cy + 5} className="bubble-name">{p.name}</text>
+              <text x={near ? cx - r - 6 : cx + r + 6} y={cy + 5} textAnchor={near ? 'end' : 'start'} className="bubble-name">{p.name}</text>
             </g>
           )
         })}
       </svg>
-      <p className="matrix-note">
-        동그라미를 누르면 오른쪽 상세가 바뀌어요.{list[0].buzz != null && ' 크기 = 2020~2025 뉴스 기사 수'}
-      </p>
     </div>
   )
 }

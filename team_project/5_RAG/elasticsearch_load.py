@@ -7,7 +7,7 @@ from elasticsearch import Elasticsearch
 from ai_config import client, CHAT_MODEL, EMBED_MODEL, INDEX_NAME
 import sys  # (추가) 7_realtime 폴더의 실시간 정보 모듈 불러오기
 sys.path.append(str(Path(__file__).resolve().parent.parent / "7_realtime"))
-from rag_realtime import add_realtime
+from rag_realtime import add_realtime, spots_in
 
 
 es = Elasticsearch("http://localhost:9200")
@@ -89,6 +89,9 @@ def extract_filters(queryStr):
 
 
 def query_engineK(queryStr):
+    if not (queryStr or "").strip():  # (추가) 빈 질문이면 AI 를 부르지 않고 안내
+        return "질문을 입력해 주세요.", []
+
     # 3. 검색 조건 및 질문 임베딩
     try:
         filters, labels = extract_filters(queryStr)
@@ -114,6 +117,12 @@ def query_engineK(queryStr):
             "boost": 1.0
         }
     }
+
+    # (추가) 질문에 관광지 이름이 있으면 그 관광지를 꼭 위로 ('경복궁이나'처럼 조사가 붙어도 찾음)
+    names = spots_in(queryStr)
+    if names:
+        by_name = {"terms": {"spot": names, "boost": 10}}
+        query = {"bool": {"should": [query, by_name], "minimum_should_match": 1}}
 
     # kNN 벡터 검색
     knn = {

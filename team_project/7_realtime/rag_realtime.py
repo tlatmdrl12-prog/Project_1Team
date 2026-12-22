@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import realtime_api as ra
 import score_adjust as sa
-import news_naver                               # (12/19 추가) .env NEWS_REALTIME=on 일 때만 동작
 
 WEEKDAYS = "월화수목금토일"
 
@@ -55,6 +54,13 @@ def parse_dates(question):
     # 이미 지난 날짜는 빼고, 겹치는 날짜는 하나만
     dates = sorted({d for d in dates if d >= today})
     return dates or [today + dt.timedelta(days=i) for i in range(4)]
+
+
+def spots_in(question):
+    """질문에 이름이 직접 나온 관광지 찾기. '경복궁이나 종묘 어때?' → ['경복궁', '종묘']
+    이름 바로 앞에 다른 한글이 붙어 있으면 뺍니다. ('광명동굴' 속의 '명동')"""
+    names = [s["spot"] for s in ra.SPOTS]
+    return [n for n in names if re.search(r"(?<![가-힣])" + r"\s*".join(map(re.escape, n)), question)]
 
 
 def detect_prefer(question):
@@ -114,7 +120,7 @@ def card_text(c):
         if d["tmin"] is None and d["weather"] is None:
             weather = "날씨 정보 없음"
         else:
-            weather = f"{d['weather'] or ''} {d['tmin']}~{d['tmax']}℃, 강수확률 {d['pop']}%"
+            weather = f"{d['weather'] or ''} {d['tmin']}℃ ~ {d['tmax']}℃, 강수확률 {d['pop']}%"
         if d["concentration"] is None:
             crowd = "정보 없음"
         else:
@@ -153,10 +159,6 @@ def add_realtime(sources, question):
         text = (f"\n[실시간 정보 (조회시각 {asof})]\n"
                 f"날짜: {', '.join(label(d) for d in dates)} / 선호: {prefer_text} / 아래는 보정 후 순서\n"
                 + "\n".join(card_text(s["rt"]) for s in sources))
-        try:                                                          # (12/19 추가) 상위 3곳 최근 뉴스
-            text += news_naver.news_text([s["spot"] for s in sources[:3]], count=2)
-        except Exception:
-            pass
         return sources, text
     except Exception as e:                                            # 실패해도 답변은 계속
         print("[실시간] 조회 실패 → 실시간 정보 없이 답변:", type(e).__name__, e)

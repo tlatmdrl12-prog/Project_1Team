@@ -8,9 +8,11 @@
 # ============================================================================
 import csv
 import datetime as dt
+import json
 import math
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -52,32 +54,47 @@ def distance_km(lat1, lon1, lat2, lon2):
 
 
 _cache = {}      # {요청: (이 시각까지 재사용, 결과)}  같은 요청을 반복하지 않으려고 저장
+_locks = {}      # {요청: 자물쇠}  5곳을 동시에 조회할 때 같은 요청은 한 번만 보내려고 사용
 
 
 def call_api(url, params, minutes):
-    """공공데이터 API 한 번 호출 → 결과 리스트. 실패하면 None. 성공한 결과는 minutes 분 동안 재사용"""
-    name = url.split("/")[-1]
+    """공공데이터 API 호출 → 결과 리스트. 실패하면 None. 성공한 결과는 minutes 분 동안 재사용"""
     cache_key = url + str(sorted(params.items()))
-    if cache_key in _cache and time.time() < _cache[cache_key][0]:
-        return _cache[cache_key][1]
+    with _locks.setdefault(cache_key, threading.Lock()):
+        if cache_key in _cache and time.time() < _cache[cache_key][0]:
+            return _cache[cache_key][1]
+        items = request_items(url, params)
+        if items is None:
+            minutes = 1                          # 실패하면 1분 뒤에 다시 시도
+        _cache[cache_key] = (time.time() + minutes * 60, items)
+        return items
 
+
+def request_items(url, params):
+    """실제로 인터넷에 요청하는 부분. 응답이 늦으면 한 번 더 시도"""
     api_key = os.getenv("DATA_GO_KR_KEY") or os.getenv("WEATHER_API_KEY") or os.getenv("TOUR_API_KEY")
     if not api_key:
         print("[실시간] 5_RAG\\.env 에 DATA_GO_KR_KEY 를 넣어 주세요")
         return None
 
-    try:
-        res = requests.get(url, params={"serviceKey": api_key, "pageNo": 1, **params}, timeout=7)
-        items = res.json()["response"]["body"]["items"] or []
-        if isinstance(items, dict):              # 서비스마다 모양이 달라 리스트로 맞춤
-            items = items["item"]
-        if isinstance(items, dict):
-            items = [items]
-    except Exception as e:                       # 키가 화면에 찍히지 않게 오류 종류만 출력
-        print(f"[실시간] {name} 조회 실패 ({type(e).__name__})")
-        items, minutes = None, 1                 # 실패하면 1분 뒤에 다시 시도
-    _cache[cache_key] = (time.time() + minutes * 60, items)
-    return items
+    error = ""
+    for _ in range(2):
+        try:
+            res = requests.get(url, params={"serviceKey": api_key, "pageNo": 1, **params}, timeout=7)
+            data = res.json()["response"]
+            if data.get("header", {}).get("resultCode") == "03":   # 03 = 아직 자료가 없음 (오류 아님)
+                return []
+            items = data["body"]["items"] or []
+            if isinstance(items, dict):                  # 서비스마다 모양이 달라 리스트로 맞춤
+                items = items["item"]
+            return [items] if isinstance(items, dict) else items
+        except requests.Timeout:
+            error = "응답 시간 초과"
+        except Exception as e:                           # 키가 화면에 찍히지 않게 오류 종류만 남김
+            error = type(e).__name__
+            break
+    print(f"[실시간] {url.split('/')[-1]} 조회 실패 ({error})")
+    return None
 
 
 # ---------------------------------------------------------------- 관광지 찾기
@@ -132,14 +149,14 @@ def short_forecast(spot):
 
 def mid_forecast(spot):
     """중기예보 → {날짜: {date, weather, tmin, tmax, pop}}"""
-    now = now_kst()
-    if (now.hour, now.minute) >= (6, 30):
-        base, hhmm = now.date(), "0600"                         # 오늘 아침 6시 발표
-    else:
-        base, hhmm = now.date() - dt.timedelta(days=1), "1800"  # 어제 저녁 6시 발표
-    params = {"dataType": "JSON", "numOfRows": 10, "tmFc": base.strftime("%Y%m%d") + hhmm}
-    land = call_api(MID_LAND_URL, {**params, "regId": spot["mid_land"]}, 180) if spot["mid_land"] else None
-    temp = call_api(MID_TEMP_URL, {**params, "regId": spot["mid_temp"]}, 180)
+    today = now_kst().date()
+    # 오늘 아침 6시 발표를 먼저 보고, 아직 안 올라왔으면 어제 저녁 6시 발표를 사용
+    for base, hhmm in [(today, "0600"), (today - dt.timedelta(days=1), "1800")]:
+        params = {"dataType": "JSON", "numOfRows": 10, "tmFc": base.strftime("%Y%m%d") + hhmm}
+        temp = call_api(MID_TEMP_URL, {**params, "regId": spot["mid_temp"]}, 30)
+        land = call_api(MID_LAND_URL, {**params, "regId": spot["mid_land"]}, 30) if spot["mid_land"] else None
+        if temp or land:
+            break
     land, temp = (land or [{}])[0], (temp or [{}])[0]
 
     result = {}
@@ -198,9 +215,15 @@ def grade(value, limits):
     return "매우나쁨"
 
 
+# 측정소 목록은 거의 안 바뀌고 조회가 느려서, 한 번 받아 파일로 저장해 두고 씁니다.
+# 다시 받기 : python realtime_api.py --stations
+STATION_FILE = HERE / "stations.json"
+STATIONS = json.loads(STATION_FILE.read_text(encoding="utf-8")) if STATION_FILE.exists() else None
+
+
 def get_air(spot):
     """가장 가까운 측정소의 지금 미세먼지. 못 가져오면 None"""
-    stations = call_api(STATION_URL, {"returnType": "json", "numOfRows": 1000}, 1440)
+    stations = STATIONS or call_api(STATION_URL, {"returnType": "json", "numOfRows": 1000}, 1440)
     near = []
     for s in stations or []:
         x, y = to_number(s.get("dmX")), to_number(s.get("dmY"))
@@ -251,8 +274,12 @@ def spot_realtime(spot, days=3):
 
 
 if __name__ == "__main__":          # python realtime_api.py 경복궁  → 바로 확인
-    import json
     import sys
+    if "--stations" in sys.argv:    # 측정소 목록을 새로 받아 저장
+        found = call_api(STATION_URL, {"returnType": "json", "numOfRows": 1000}, 1440)
+        if found:
+            STATION_FILE.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+        sys.exit(f"측정소 {len(found or [])}곳 저장")
     for name in sys.argv[1:] or ["경복궁"]:
         s = find_spot(name)
         print(json.dumps(spot_realtime(s), ensure_ascii=False, indent=2) if s else f"{name}: 표에 없는 관광지")

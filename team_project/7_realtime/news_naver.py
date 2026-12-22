@@ -7,11 +7,12 @@
 #
 #  쓰는 곳
 #    1) realtime_routes.py  →  /api/realtime/news/<관광지>   (React '뉴스' 탭)
-#    2) rag_realtime.py     →  AI 답변 프롬프트에 "[최근 뉴스]" 몇 줄 추가
+#    ※ (12/22) 기사는 화면에만 보여 주고 AI 에는 넣지 않습니다.
+#       네이버 약관이 바뀌어(2026-09-07) 검색 결과를 AI 에 입력하는 것이 금지됐다고 합니다.
 #
 #  오매칭 줄이기 (예: '수원화성' 검색에 '화성시' 기사, '이태원' 에 참사 기사)
 #    - 검색어에 지역 이름을 같이 넣음   예) "도담삼봉 단양"
-#    - 기사 제목/요약에 관광지 이름이 '통째로' 들어 있는 것만 남김
+#    - 기사 제목에 관광지 이름이 '통째로' 들어 있는 것만 남김
 #    - EXCLUDE_WORDS(사고·참사 등) 가 들어간 기사는 뺌  → 아래 목록에서 고치면 됨
 # ============================================================================
 import os
@@ -26,7 +27,7 @@ import requests
 import realtime_api as ra          # .env 읽기, 관광지 표(find_spot), 한국 시간(now_kst) 재사용
 
 ENV_FILE = Path(__file__).resolve().parent.parent / "5_RAG" / ".env"
-NAVER_URL = "https://openapi.naver.com/v1/search/news.json"
+NAVER_URL = "https://naverapihub.apigw.ntruss.com/search/v1/news"   # (12/22) 네이버 클라우드 NAVER API HUB 주소
 CACHE_SECONDS = 30 * 60            # 같은 관광지는 30분 동안 다시 부르지 않음
 EXCLUDE_WORDS = ["참사", "사망", "숨져", "숨진", "부고", "살인", "추모", "압사", "실종", "시신"]
 
@@ -75,12 +76,13 @@ def _match(article, names, core, places):
     text = _nospace(article["title"] + " " + article["summary"])
     if any(w in text for w in EXCLUDE_WORDS):
         return False
+    title = _nospace(article["title"])         # (12/22) 이름이 제목에 있어야 통과 (본문에 한 번 스친 기사 제외)
     for n in names:                            # 전체 이름이 있으면 통과
         # 단, 바로 뒤에 시·군·구가 붙으면 다른 곳 ('수원화성시' 처럼 화성시 얘기)
-        if re.search(re.escape(_nospace(n)) + "(?![시군구읍면])", text):
+        if re.search(re.escape(_nospace(n)) + "(?![시군구읍면])", title):
             return True
     # 짧은 이름(예: 양동마을)만 있으면 지역 단어(경주)도 같이 있어야 통과
-    return bool(core) and bool(re.search(re.escape(core) + "(?![시군구읍면])", text)) \
+    return bool(core) and bool(re.search(re.escape(core) + "(?![시군구읍면])", title)) \
         and any(p in text for p in places)
 
 
@@ -104,8 +106,8 @@ def get_news(spot_name, count=5):
         result["message"] = "네이버 키가 없어요 (.env 의 NAVER_CLIENT_ID / NAVER_CLIENT_SECRET)"
         return result
     try:
-        r = requests.get(NAVER_URL, params={"query": query, "display": 30, "sort": "date"},
-                         headers={"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": secret},
+        r = requests.get(NAVER_URL, params={"query": query, "display": 100, "sort": "date"},
+                         headers={"X-NCP-APIGW-API-KEY-ID": cid, "X-NCP-APIGW-API-KEY": secret},
                          timeout=5)
         if r.status_code != 200:
             result["message"] = f"네이버 응답 오류 (HTTP {r.status_code})"
@@ -134,20 +136,6 @@ def get_news(spot_name, count=5):
     if not articles:
         result["message"] = "최근 관련 기사가 없어요"
     return result
-
-
-def news_text(spot_names, count=3):
-    """AI 프롬프트에 붙일 글. 꺼져 있거나 기사가 없으면 '' """
-    if not is_on():
-        return ""
-    lines = []
-    for name in spot_names:
-        arts = get_news(name, count)["articles"]
-        for a in arts:
-            lines.append(f"- {name} | {a['date']} | {a['title']}")
-    if not lines:
-        return ""
-    return ("\n[최근 뉴스 (네이버 뉴스 검색, 참고용 · 사실 확인 필요)]\n" + "\n".join(lines))
 
 
 if __name__ == "__main__":         # python news_naver.py 경복궁  → 바로 확인

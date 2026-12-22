@@ -1,11 +1,13 @@
 // 메인 화면 (여유트립 AI)
 //  처음: 큰 검색창
 //  검색 후: [위] 검색창 + 정렬 버튼 + 지도/매트릭스 전환
-//           [왼쪽] AI 브리핑 + 관광지 목록   [가운데] 지도 또는 매트릭스 + 점수표   [오른쪽] 상세
+//           [왼쪽] AI 브리핑 + 관광지 목록   [가운데] 지도 또는 (매트릭스 + 점수표)   [오른쪽] 상세
+//  오른쪽 아래 버튼으로 좌표를 복사하면 잠깐 알림(toast)이 뜹니다.
 //  어느 쪽에서 관광지를 눌러도 세 곳이 함께 바뀝니다. (selectedName 하나로 관리)
 import { useState, useEffect } from 'react'
 import { searchRag, getJson } from './api.js'
 import { makePlaces, sortPlaces, briefing } from './helpers.js'
+import Icon from './Icon.jsx'
 import Answer from './Answer.jsx'
 import SpotList from './SpotList.jsx'
 import MapView from './MapView.jsx'
@@ -21,10 +23,10 @@ const EXAMPLES = [
 ]
 
 const FILTERS = [
-  { id: 'all', label: '추천 순' },
-  { id: 'quiet', label: '한적한 곳 먼저' },
-  { id: 'festival', label: '축제 먼저' },
-  { id: 'indoor', label: '실내 먼저' },
+  { id: 'all', label: '전체' },
+  { id: 'quiet', label: '한적한 곳 우선' },
+  { id: 'festival', label: '축제 우선' },
+  { id: 'indoor', label: '실내 우선' },
 ]
 
 export default function App() {
@@ -37,6 +39,8 @@ export default function App() {
   const [filter, setFilter] = useState('all')     // 정렬 버튼
   const [view, setView] = useState('map')         // 'map' 지도 / 'matrix' 매트릭스
   const [showFull, setShowFull] = useState(false) // AI 답변 전체 보기
+
+  const [toast, setToast] = useState('')          // 아래에 잠깐 뜨는 알림
 
   // public 폴더의 JSON 파일 3개 (처음 한 번만 불러옴)
   const [spots, setSpots] = useState(null)
@@ -68,6 +72,18 @@ export default function App() {
     setLoading(false)
   }
 
+  // 선택한 곳의 이름·주소·좌표를 복사
+  async function copyCoord() {
+    const { lat, lon, address } = selected.info
+    try {
+      await navigator.clipboard.writeText(selected.name + ' (' + address + ') | ' + lat + ', ' + lon)
+      setToast(selected.name + ' 좌표를 복사했어요')
+    } catch (e) {
+      setToast('복사하지 못했어요. 브라우저 권한을 확인해 주세요')
+    }
+    setTimeout(() => setToast(''), 2200)
+  }
+
   function handleSubmit(e) {
     e.preventDefault()
     runSearch(question)
@@ -81,6 +97,7 @@ export default function App() {
   if (!searched) {
     return (
       <div className="landing">
+        <span className="logo-mark big"><Icon name="sun" size={30} /></span>
         <p className="brand-tag">AI 여행 타이밍 추천 · 297곳</p>
         <h1>여유트립 AI</h1>
         <p className="landing-sub">가고 싶은 지역·시기·분위기를 적으면, 실시간 붐빔·날씨·뉴스까지 보고 골라 드려요.</p>
@@ -102,21 +119,23 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="logo">
-          <span className="logo-mark">여</span>
+          <span className="logo-mark"><Icon name="sun" /></span>
           <b>여유트립 AI</b>
+          <span className="soft-badge">ES 하이브리드 · 빅카인즈 2020-2025</span>
         </div>
         <form className="search" onSubmit={handleSubmit}>
+          <Icon name="search" />
           <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="지역, 시기, 붐빔 선호를 적어 주세요" />
           <button type="submit" disabled={loading}>{loading ? '찾는 중…' : '검색'}</button>
         </form>
-        <div className="segment">
+        <div className="segment filters">
           {FILTERS.map((f) => (
             <button key={f.id} className={filter === f.id ? 'on' : ''} onClick={() => setFilter(f.id)}>{f.label}</button>
           ))}
         </div>
         <div className="segment">
-          <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}>지도</button>
-          <button className={view === 'matrix' ? 'on' : ''} onClick={() => setView('matrix')}>매트릭스</button>
+          <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}><Icon name="map" size={17} />지도 탐색</button>
+          <button className={view === 'matrix' ? 'on' : ''} onClick={() => setView('matrix')}><Icon name="chart" size={17} />매트릭스 비교</button>
         </div>
       </header>
 
@@ -136,40 +155,48 @@ export default function App() {
               <div className="briefing">
                 <div className="briefing-head">
                   <span className="ai-mark">AI</span>
-                  <h2>핵심 브리핑</h2>
+                  <h2>핵심 타이밍 브리핑</h2>
                   <button className="text-btn" onClick={() => setShowFull(!showFull)}>
-                    {showFull ? '접기 ▴' : '답변 전체 ▾'}
+                    {showFull ? '접기' : '전체 보기'}
+                    <Icon name={showFull ? 'up' : 'down'} size={16} />
                   </button>
                 </div>
                 {showFull ? <Answer text={result} /> : <p>{briefing(result)}</p>}
               </div>
             )}
             <div className="list-head">
-              <b>추천 관광지 {places.length}곳</b>
-              <span>{FILTERS.find((f) => f.id === filter).label}</span>
+              <b>추천 관광지 <em>{places.length}</em>곳</b>
+              <span>{filter === 'all' ? '전체 (적합도 순)' : FILTERS.find((f) => f.id === filter).label}</span>
             </div>
             <SpotList places={places} selectedName={selected.name} onSelect={setSelectedName} />
           </section>
 
           {/* 가운데: 지도 또는 매트릭스 + 점수표 */}
           <section className="col center">
-            <div className="view-box">
-              {view === 'map' ? (
-                <MapView places={places} selectedName={selected.name} onSelect={setSelectedName} />
-              ) : (
+            {view === 'map' ? (
+              <MapView places={places} selectedName={selected.name} onSelect={setSelectedName} />
+            ) : (
+              <div className="matrix-page">
                 <MatrixView places={places} selectedName={selected.name} onSelect={setSelectedName} />
-              )}
-            </div>
-            <h3 className="block-title">한눈에 비교</h3>
-            <ScoreTable places={places} selectedName={selected.name} onSelect={setSelectedName} />
+                <ScoreTable places={places} selectedName={selected.name} onSelect={setSelectedName} />
+              </div>
+            )}
           </section>
 
-          {/* 오른쪽: 상세 */}
+          {/* 오른쪽: 상세 + 아래 고정 버튼 */}
           <section className="col right">
-            <SpotDetail place={selected} />
+            <div className="detail-scroll">
+              <SpotDetail place={selected} />
+            </div>
+            {selected.info && (
+              <div className="detail-action">
+                <button onClick={copyCoord}><Icon name="copy" />선택한 장소 길찾기 좌표 복사</button>
+              </div>
+            )}
           </section>
         </main>
       )}
+      {toast && <div className="toast">{toast}</div>}
     </div>
   )
 }

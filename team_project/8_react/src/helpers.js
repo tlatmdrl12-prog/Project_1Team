@@ -69,6 +69,7 @@ export function briefing(text) {
     .split('\n')
     .map((l) => l.replace(/\*\*/g, '').replace(/^[#\-*•\s]+/, '').trim())
     .filter((l) => l !== '' && !/^\d+[.)]/.test(l)) // '1. 서울숲' 같은 목록 줄은 빼고
+    .filter((l) => !/^\[?(적용 필터|조회 ?시각)/.test(l)) // '적용 필터', '조회시각' 줄도 빼고
   const short = lines.slice(0, 2).join(' ')
   return short.length > 160 ? short.slice(0, 160) + '…' : short
 }
@@ -76,4 +77,17 @@ export function briefing(text) {
 // 숫자에 쉼표 (12345 → '12,345')
 export function comma(n) {
   return Number(n).toLocaleString('ko-KR')
+}
+
+// 하루치 기온 글 ({tmin, tmax} → '-3℃ ~ 4℃', 없으면 '')
+export function tempText(day) {
+  return day && day.tmin != null ? day.tmin + '℃ ~ ' + day.tmax + '℃' : ''
+}
+
+// 검색한 날짜 중 집중률이 가장 낮은 날 (비교할 날이 2일보다 적으면 null)
+export function bestDay(rt) {
+  if (!rt || !rt.found) return null
+  const list = rt.days.filter((d) => d.concentration != null)
+  if (list.length < 2) return null
+  return list.reduce((a, b) => (b.concentration < a.concentration ? b : a))
 }
